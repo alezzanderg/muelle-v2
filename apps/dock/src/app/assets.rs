@@ -218,7 +218,11 @@ impl App {
 /// a quarter of that.
 fn kept_icon_side(wanted: u32, scale: f32) -> u32 {
     let menu = (super::start::ICON_LOGICAL * scale).ceil() as u32;
-    wanted.max(menu).div_ceil(32).saturating_mul(32).clamp(32, 256)
+    wanted
+        .max(menu)
+        .div_ceil(32)
+        .saturating_mul(32)
+        .clamp(32, 256)
 }
 
 #[cfg(test)]

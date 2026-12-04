@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="t d">
+  <title id="t">Rendimiento de la barra superior</title>
+  <desc id="d">Actualizar la barra: 23,2 ms antes, 86 µs después. Redibujo completo: 26,8 ms antes, 3,3 ms después. Asignaciones por actualización: 1887 antes, 10 después.</desc>
+  <style>
+  .surface { fill: #ffffff; }
+  .primary { fill: #191919; }
+  .secondary { fill: #666666; }
+  .axis { stroke: #d9d9d9; }
+  .before { fill: #f47230; }
+  .after { fill: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #0d1117; }
+    .primary { fill: #efefef; }
+    .secondary { fill: #9c9c9c; }
+    .axis { stroke: #3a3f47; }
+    .before { fill: #e76624; }
+    .after { fill: #338ced; }
+  }
+  text { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+</style>
+  <rect class="surface" width="960" height="400" rx="12"/>
+  <text class="primary" x="28" y="38" font-size="20" font-weight="700">Rendimiento de la barra superior</text>
+  <text class="secondary" x="28" y="62" font-size="13">Mediana medida con el canal de pruebas · versión de pruebas (debug) · menos es mejor</text>
+  <rect class="before" x="760" y="26" width="12" height="12" rx="2"/>
+  <text class="primary" x="778" y="37" font-size="13">Antes</text>
+  <rect class="after" x="840" y="26" width="12" height="12" rx="2"/>
+  <text class="primary" x="858" y="37" font-size="13">Después</text>
+  <text class="primary" x="170" y="110" text-anchor="middle" font-size="14" font-weight="600">Actualizar la barra</text>
+  <text class="secondary" x="170" y="128" text-anchor="middle" font-size="12">cambio de ventana, volumen, música</text>
+  <line class="axis" x1="40" x2="300" y1="320" y2="320" stroke-width="1"/>
+  <path class="before" d="M89.0,320 V178.0 Q89.0,174.0 93.0,174.0 H157.0 Q161.0,174.0 161.0,178.0 V320 Z"/>
+  <text class="primary" x="125.0" y="166.0" text-anchor="middle" font-size="13" font-weight="600">23,2 ms</text>
+  <text class="secondary" x="125.0" y="338" text-anchor="middle" font-size="12">Antes</text>
+  <path class="after" d="M179.0,320 V319.0 Q179.0,318.0 180.0,318.0 H250.0 Q251.0,318.0 251.0,319.0 V320 Z"/>
+  <text class="primary" x="215.0" y="310.0" text-anchor="middle" font-size="13" font-weight="600">0,09 ms</text>
+  <text class="secondary" x="215.0" y="338" text-anchor="middle" font-size="12">Después</text>
+  <text class="primary" x="170" y="370" text-anchor="middle" font-size="14" font-weight="700">≈270× más rápido</text>
+  <text class="primary" x="480" y="110" text-anchor="middle" font-size="14" font-weight="600">Redibujo completo</text>
+  <text class="secondary" x="480" y="128" text-anchor="middle" font-size="12">la barra entera desde cero</text>
+  <line class="axis" x1="350" x2="610" y1="320" y2="320" stroke-width="1"/>
+  <path class="before" d="M399.0,320 V178.0 Q399.0,174.0 403.0,174.0 H467.0 Q471.0,174.0 471.0,178.0 V320 Z"/>
+  <text class="primary" x="435.0" y="166.0" text-anchor="middle" font-size="13" font-weight="600">26,8 ms</text>
+  <text class="secondary" x="435.0" y="338" text-anchor="middle" font-size="12">Antes</text>
+  <path class="after" d="M489.0,320 V306.0 Q489.0,302.0 493.0,302.0 H557.0 Q561.0,302.0 561.0,306.0 V320 Z"/>
+  <text class="primary" x="525.0" y="294.0" text-anchor="middle" font-size="13" font-weight="600">3,3 ms</text>
+  <text class="secondary" x="525.0" y="338" text-anchor="middle" font-size="12">Después</text>
+  <text class="primary" x="480" y="370" text-anchor="middle" font-size="14" font-weight="700">8× más rápido</text>
+  <text class="primary" x="790" y="110" text-anchor="middle" font-size="14" font-weight="600">Asignaciones de memoria</text>
+  <text class="secondary" x="790" y="128" text-anchor="middle" font-size="12">por cada actualización</text>
+  <line class="axis" x1="660" x2="920" y1="320" y2="320" stroke-width="1"/>
+  <path class="before" d="M709.0,320 V178.0 Q709.0,174.0 713.0,174.0 H777.0 Q781.0,174.0 781.0,178.0 V320 Z"/>
+  <text class="primary" x="745.0" y="166.0" text-anchor="middle" font-size="13" font-weight="600">1 887</text>
+  <text class="secondary" x="745.0" y="338" text-anchor="middle" font-size="12">Antes</text>
+  <path class="after" d="M799.0,320 V319.0 Q799.0,318.0 800.0,318.0 H870.0 Q871.0,318.0 871.0,319.0 V320 Z"/>
+  <text class="primary" x="835.0" y="310.0" text-anchor="middle" font-size="13" font-weight="600">10</text>
+  <text class="secondary" x="835.0" y="338" text-anchor="middle" font-size="12">Después</text>
+  <text class="primary" x="790" y="370" text-anchor="middle" font-size="14" font-weight="700">189× menos</text>
+</svg>

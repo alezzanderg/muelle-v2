@@ -348,6 +348,14 @@ repetible de medir y de comparar una versión con otra.
 
 ## 7. Resultados medidos
 
+![Rendimiento de la barra superior, antes y después](docs/graficas/rendimiento.svg)
+
+![Uso de RAM del dock, antes y después](docs/graficas/memoria.svg)
+
+Las gráficas se generan con `python scripts/graficas.py`. Cada panel tiene su
+propia escala, porque milisegundos, asignaciones y megabytes no son
+comparables entre sí.
+
 ### Memoria
 
 | Medida | Antes | Después |
@@ -454,6 +462,7 @@ repetible de medir y de comparar una versión con otra.
 | `scripts/muelle-pruebas.ps1` | Envía órdenes al canal de pruebas. |
 | `scripts/muelle-benchmark.ps1` | Batería de benchmarks con historial y comparación. |
 | `scripts/memory-report.ps1` | Informe de `memoria.csv`. |
+| `scripts/graficas.py`, `docs/graficas/*.svg` | Gráficas de antes y después (se adaptan al modo claro u oscuro). |
 
 ### Modificados
 

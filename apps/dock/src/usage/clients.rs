@@ -65,7 +65,9 @@ pub(super) fn notify_changes_to(hwnd: isize, message: u32) {
 /// told to the window of [`notify_changes_to`]). Only the very first
 /// question scans on the spot.
 pub(super) fn active_clients() -> ActiveClients {
-    let last = *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let last = *LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     match last {
         Some((at, clients)) if at.elapsed() < FRESH_FOR => clients,
         Some((_, clients)) => {
@@ -74,7 +76,9 @@ pub(super) fn active_clients() -> ActiveClients {
         }
         None => {
             let clients = scan_active_clients();
-            *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+            *LAST
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
                 Some((Instant::now(), clients));
             clients
         }

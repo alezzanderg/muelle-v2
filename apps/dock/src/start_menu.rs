@@ -38,16 +38,15 @@ use windows::{
         UI::{
             Input::KeyboardAndMouse::{
                 GetKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
-                KEYEVENTF_KEYUP, SendInput, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME,
-                VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_UP,
+                KEYEVENTF_KEYUP, SendInput, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_END,
+                VK_ESCAPE, VK_HOME, VK_LEFT, VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_UP,
             },
             WindowsAndMessaging::{
                 CreateWindowExW, DefWindowProcW, DestroyWindow, GetForegroundWindow, HWND_TOPMOST,
-                IDC_ARROW,
-                LoadCursorW, MSG, PostMessageW, RegisterClassW, SWP_SHOWWINDOW,
+                IDC_ARROW, LoadCursorW, MSG, PostMessageW, RegisterClassW, SWP_SHOWWINDOW,
                 SetForegroundWindow, SetWindowPos, TranslateMessage, WA_INACTIVE, WM_ACTIVATE,
-                WM_APP, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP,
-                WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOREDIRECTIONBITMAP,
+                WM_APP, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+                WM_MOUSEWHEEL, WM_SYSKEYDOWN, WNDCLASSW, WS_EX_NOREDIRECTIONBITMAP,
                 WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
             },
         },
@@ -247,7 +246,9 @@ impl Geometry {
         let s = place.scale;
         let m = place.monitor;
         let gap = (PANEL_GAP * s).round();
-        let width = (PANEL_WIDTH * s).round().min((m.right - m.left) as f32 - 2.0 * gap);
+        let width = (PANEL_WIDTH * s)
+            .round()
+            .min((m.right - m.left) as f32 - 2.0 * gap);
         let (center, bottom) = match place.anchor {
             Some(anchor) => (
                 (anchor.left + anchor.right) as f32 / 2.0,
@@ -259,10 +260,14 @@ impl Geometry {
             ),
         };
         let top_limit = place.work.top as f32 + gap;
-        let height = (PANEL_HEIGHT * s).round().min(bottom - top_limit).max(200.0 * s);
-        let left = (center - width / 2.0)
+        let height = (PANEL_HEIGHT * s)
             .round()
-            .clamp(m.left as f32 + gap, (m.right as f32 - gap - width).max(m.left as f32));
+            .min(bottom - top_limit)
+            .max(200.0 * s);
+        let left = (center - width / 2.0).round().clamp(
+            m.left as f32 + gap,
+            (m.right as f32 - gap - width).max(m.left as f32),
+        );
         let top = (bottom - height).round().max(top_limit);
         let bounds = RECT {
             left: left as i32,
@@ -721,7 +726,8 @@ impl StartMenu {
         self.field.SetOffset(v3(search.x, search.y))?;
         layers.InsertAtTop(&self.field)?;
 
-        self.highlight.SetBrush(&c.CreateColorBrushWithColor(rgba(80, 150, 255, 90))?)?;
+        self.highlight
+            .SetBrush(&c.CreateColorBrushWithColor(rgba(80, 150, 255, 90))?)?;
         self.highlight.SetOpacity(0.0)?;
         layers.InsertAtTop(&self.highlight)?;
         layers.InsertAtTop(&self.content)?;
@@ -845,7 +851,10 @@ impl StartMenu {
         let caret_height = (18.0 * s).round();
         let caret = c.CreateSpriteVisual()?;
         caret.SetSize(v2((1.5 * s).max(1.0).round(), caret_height))?;
-        caret.SetOffset(v3(caret_x.round(), ((search.h - caret_height) / 2.0).round()))?;
+        caret.SetOffset(v3(
+            caret_x.round(),
+            ((search.h - caret_height) / 2.0).round(),
+        ))?;
         caret.SetBrush(&c.CreateColorBrushWithColor(rgba(80, 150, 255, 255))?)?;
         children.InsertAtTop(&caret)?;
         if self.animated {
@@ -917,7 +926,8 @@ impl StartMenu {
         let app = &self.apps[index];
         let key = format!("{}|{size}|{width}", app.id);
         if !self.labels.contains_key(&key) {
-            let brush = gfx.text_brush_fitted(&app.name, self.scale, size, false, self.ink, width)?;
+            let brush =
+                gfx.text_brush_fitted(&app.name, self.scale, size, false, self.ink, width)?;
             self.labels.insert(key.clone(), brush);
         }
         Ok(&self.labels[&key])
@@ -1438,7 +1448,10 @@ impl StartMenu {
     /// The list of apps changed while the menu was open (an install).
     pub fn set_apps(&mut self, gfx: &Gfx, apps: Rc<[MenuApp]>, icons: Icons) -> Result<()> {
         let same = apps.len() == self.apps.len()
-            && apps.iter().zip(self.apps.iter()).all(|(a, b)| a.id == b.id && a.name == b.name);
+            && apps
+                .iter()
+                .zip(self.apps.iter())
+                .all(|(a, b)| a.id == b.id && a.name == b.name);
         if same {
             return Ok(());
         }

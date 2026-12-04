@@ -15,7 +15,9 @@ impl MenuBar {
         let zones: Vec<String> = self
             .zones
             .iter()
-            .map(|(left, right, action)| format!("{}@{:.0}-{:.0}", action_name(*action), left, right))
+            .map(|(left, right, action)| {
+                format!("{}@{:.0}-{:.0}", action_name(*action), left, right)
+            })
             .collect();
         let hits: Vec<String> = self
             .island_hits
@@ -27,7 +29,12 @@ impl MenuBar {
             .as_ref()
             .and_then(|look| look.track.as_ref())
             .map_or_else(String::new, |track| {
-                format!("{} - {} ({})", track.title, track.artist, if track.playing { "sonando" } else { "pausa" })
+                format!(
+                    "{} - {} ({})",
+                    track.title,
+                    track.artist,
+                    if track.playing { "sonando" } else { "pausa" }
+                )
             });
         format!(
             "visible={}\nauto_ocultar={}\ninteligente={}\ncubierta={}\nrevelada={}\n\
@@ -58,7 +65,11 @@ impl MenuBar {
     /// Visuals of this bar and its copies on other displays.
     pub fn visual_count(&self) -> usize {
         crate::gfx::count_visuals(&self.surface)
-            + self.mirrors.iter().map(MenuBar::visual_count).sum::<usize>()
+            + self
+                .mirrors
+                .iter()
+                .map(MenuBar::visual_count)
+                .sum::<usize>()
     }
 
     /// Clicks the bar item `name` (as `probe_state` lists it) at its centre.

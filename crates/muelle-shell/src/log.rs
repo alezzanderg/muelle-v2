@@ -52,37 +52,43 @@ pub fn line(text: &str) {
 
 /// The writer thread's queue, started the first time.
 fn writer() -> Option<&'static SyncSender<Message>> {
-    WRITER.get_or_init(|| {
-        let (sender, receiver) = mpsc::sync_channel(64);
-        thread::Builder::new()
-            .name("muelle-log".into())
-            .spawn(move || {
-                let folder = env::var_os("LOCALAPPDATA")
-                    .map(|folder| Path::new(&folder).join("Muelle"));
-                let path = folder.as_ref().map(|folder| folder.join("muelle.log"));
-                for message in receiver {
-                    match message {
-                        Message::Line(now, text) => {
-                            eprintln!("muelle: {text}");
-                            if let Some(path) = &path {
-                                let _ = write_record(path, now, &text);
+    WRITER
+        .get_or_init(|| {
+            let (sender, receiver) = mpsc::sync_channel(64);
+            thread::Builder::new()
+                .name("muelle-log".into())
+                .spawn(move || {
+                    let folder =
+                        env::var_os("LOCALAPPDATA").map(|folder| Path::new(&folder).join("Muelle"));
+                    let path = folder.as_ref().map(|folder| folder.join("muelle.log"));
+                    for message in receiver {
+                        match message {
+                            Message::Line(now, text) => {
+                                eprintln!("muelle: {text}");
+                                if let Some(path) = &path {
+                                    let _ = write_record(path, now, &text);
+                                }
                             }
-                        }
-                        Message::Record(now, table, row) => {
-                            if let Some(folder) = &folder {
-                                let _ = write_row(&folder.join(table.file), table.header, now, &row);
+                            Message::Record(now, table, row) => {
+                                if let Some(folder) = &folder {
+                                    let _ = write_row(
+                                        &folder.join(table.file),
+                                        table.header,
+                                        now,
+                                        &row,
+                                    );
+                                }
                             }
-                        }
-                        Message::Flush(done) => {
-                            let _ = done.send(());
+                            Message::Flush(done) => {
+                                let _ = done.send(());
+                            }
                         }
                     }
-                }
-            })
-            .ok()
-            .map(|_| sender)
-    })
-    .as_ref()
+                })
+                .ok()
+                .map(|_| sender)
+        })
+        .as_ref()
 }
 
 /// Queues `row` for the CSV file `file` (next to the log; `header` starts a
@@ -161,18 +167,14 @@ mod tests {
         write_row(&path, "fecha,a", SYSTEMTIME::default(), "2")?;
         assert_eq!(
             fs::read_to_string(&path)?,
-            "fecha,a
-0000-00-00 00:00:00,1
-0000-00-00 00:00:00,2
-"
+            "fecha,a\n0000-00-00 00:00:00,1\n0000-00-00 00:00:00,2\n"
         );
         let row = "x".repeat(4096);
         for _ in 0..600 {
             write_row(&path, "fecha,a", SYSTEMTIME::default(), &row)?;
         }
         assert!(fs::metadata(&path)?.len() <= TABLE_LIMIT);
-        assert!(fs::read_to_string(&path)?.starts_with("fecha,a
-"));
+        assert!(fs::read_to_string(&path)?.starts_with("fecha,a\n"));
         fs::remove_dir_all(folder)
     }
 

@@ -140,7 +140,11 @@ impl App {
         let Some(place) = self.start_placement() else {
             return Ok(());
         };
-        let apps = self.start.apps.clone().unwrap_or_else(|| Rc::from(Vec::new()));
+        let apps = self
+            .start
+            .apps
+            .clone()
+            .unwrap_or_else(|| Rc::from(Vec::new()));
         let gfx = self.gfx.clone();
         let menu = {
             let mut icons = self.start_icon_source(place.scale);
@@ -178,7 +182,11 @@ impl App {
     pub(super) fn start_probe_state(&self) -> String {
         let mut out = format!(
             "menu={}\nconfig={:?}\ncatalogo={}\niconos_inicio={}\n",
-            if self.start.menu.is_some() { "abierto" } else { "cerrado" },
+            if self.start.menu.is_some() {
+                "abierto"
+            } else {
+                "cerrado"
+            },
             self.config.start_menu,
             self.start.apps.as_ref().map_or(0, |apps| apps.len()),
             self.start.icons.len(),
@@ -281,9 +289,7 @@ impl App {
             .into_iter()
             .filter(|id| !self.start.waits_for(id) || self.dock_shows(id))
             .collect();
-        if waiting
-            && let Some(mut menu) = self.start.menu.take()
-        {
+        if waiting && let Some(mut menu) = self.start.menu.take() {
             let scale = self.stage.as_ref().map_or(1.0, |stage| stage.scale);
             let gfx = self.gfx.clone();
             let result = {
@@ -390,7 +396,9 @@ impl App {
                     Ok(Action::Nothing)
                 }
                 Event::Release(x, y) => menu.release(&gfx, x, y, &mut icons),
-                Event::Wheel(delta) => menu.wheel(&gfx, delta, &mut icons).map(|()| Action::Nothing),
+                Event::Wheel(delta) => menu
+                    .wheel(&gfx, delta, &mut icons)
+                    .map(|()| Action::Nothing),
             }
         };
         self.start.menu = Some(menu);

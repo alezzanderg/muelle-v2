@@ -13,13 +13,12 @@ use windows::Win32::{
     Foundation::{CloseHandle, HANDLE},
     System::{
         Diagnostics::ToolHelp::{
-            CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First,
-            Thread32Next,
+            CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
         },
         ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX},
         Threading::{
-            GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetCurrentProcessId,
-            GetGuiResources, GetProcessHandleCount,
+            GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetCurrentProcessId, GetGuiResources,
+            GetProcessHandleCount,
         },
     },
     UI::WindowsAndMessaging::SetTimer,
@@ -69,7 +68,10 @@ pub(super) fn record(app: &App, event: &str) {
 pub(super) fn sample(app: &App) -> String {
     let row = row(app, "prueba");
     muelle_shell::log::record(FILE, HEADER, row.clone());
-    format!("{}\n{row}", HEADER.split_once(',').map_or(HEADER, |(_, rest)| rest))
+    format!(
+        "{}\n{row}",
+        HEADER.split_once(',').map_or(HEADER, |(_, rest)| rest)
+    )
 }
 
 fn row(app: &App, event: &str) -> String {
@@ -80,7 +82,10 @@ fn row(app: &App, event: &str) -> String {
         .stage
         .as_ref()
         .map_or(0, |stage| crate::gfx::count_visuals(&stage.scene.root));
-    let bar_visuals = app.menubar.as_ref().map_or(0, crate::menubar::MenuBar::visual_count);
+    let bar_visuals = app
+        .menubar
+        .as_ref()
+        .map_or(0, crate::menubar::MenuBar::visual_count);
     format!(
         "{event},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{dock_visuals},{bar_visuals}",
         mb(process.private),

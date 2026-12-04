@@ -251,9 +251,10 @@ fn dock_state(app: &App) -> String {
         .iter()
         .map(|entry| {
             let name = entry.id.as_deref().map_or_else(String::new, |id| {
-                app.icons
-                    .peek(id, "")
-                    .map_or_else(|| crate::assets::fallback_name(id), |visual| visual.name.clone())
+                app.icons.peek(id, "").map_or_else(
+                    || crate::assets::fallback_name(id),
+                    |visual| visual.name.clone(),
+                )
             });
             format!("{name}{}", if entry.running { "*" } else { "" })
         })
@@ -322,7 +323,10 @@ fn island(rest: &str) -> String {
         Ok(if done {
             state
         } else {
-            format!("error: la isla no tiene `{}` ahora\n{state}", name.unwrap_or_default())
+            format!(
+                "error: la isla no tiene `{}` ahora\n{state}",
+                name.unwrap_or_default()
+            )
         })
     })
 }
@@ -422,9 +426,10 @@ fn key(name: &str) -> Option<Event> {
         "inicio" => 0x24,
         "fin" => 0x23,
         "retroceso" => return Some(Event::Char(0x08)),
-        other => other
-            .strip_prefix("0x")
-            .map_or_else(|| other.parse().ok(), |hex| u16::from_str_radix(hex, 16).ok())?,
+        other => other.strip_prefix("0x").map_or_else(
+            || other.parse().ok(),
+            |hex| u16::from_str_radix(hex, 16).ok(),
+        )?,
     };
     Some(Event::Key(vk))
 }

@@ -1,7 +1,7 @@
 pub mod accessories;
-pub mod apps_list;
 pub mod app_badges;
 pub mod appbar;
+pub mod apps_list;
 pub mod autostart;
 pub mod browser_profiles;
 pub mod dock_link;

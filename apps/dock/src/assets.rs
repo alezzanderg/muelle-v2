@@ -248,7 +248,11 @@ impl Visuals {
         if self.side.swap(side, Ordering::Relaxed) == side {
             return;
         }
-        let loaded: HashSet<String> = self.ready.keys().map(|request| request.id.clone()).collect();
+        let loaded: HashSet<String> = self
+            .ready
+            .keys()
+            .map(|request| request.id.clone())
+            .collect();
         for id in loaded {
             self.invalidate(&id);
         }
@@ -262,7 +266,11 @@ impl Visuals {
                 visual.icon.bgra.len() + visual.unbadged.as_ref().map_or(0, |icon| icon.bgra.len())
             })
             .sum::<usize>()
-            + self.avatars.values().map(|icon| icon.bgra.len()).sum::<usize>();
+            + self
+                .avatars
+                .values()
+                .map(|icon| icon.bgra.len())
+                .sum::<usize>();
         Footprint {
             icons: self.ready.values().flatten().count(),
             bytes,

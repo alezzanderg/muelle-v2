@@ -104,8 +104,14 @@ mod tests {
 
     #[test]
     fn leaves_out_uninstallers_and_links() {
-        assert!(keep("Notepad++", r"{6D809377-6AF0-444B-8957-A3773F02200E}\Notepad++\notepad++.exe"));
-        assert!(keep("Calculator", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"));
+        assert!(keep(
+            "Notepad++",
+            r"{6D809377-6AF0-444B-8957-A3773F02200E}\Notepad++\notepad++.exe"
+        ));
+        assert!(keep(
+            "Calculator",
+            "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"
+        ));
         assert!(!keep("Uninstall Foo", r"C:\Foo\unins000.exe"));
         assert!(!keep("Foo website", "https://example.com"));
         assert!(!keep("Foo manual", r"C:\Foo\manual.pdf"));
