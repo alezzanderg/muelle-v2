@@ -39,6 +39,80 @@ pub struct IconImage {
     pub bgra: Vec<u8>,
 }
 
+impl IconImage {
+    /// The same picture with its longer side at most `side` pixels. Each new
+    /// pixel averages the area it covers, which is exact for premultiplied
+    /// pixels. An image already that small (or malformed) is returned as is.
+    #[must_use]
+    pub fn shrunk_to(self, side: u32) -> Self {
+        let longest = self.width.max(self.height);
+        let expected = self.width as usize * self.height as usize * 4;
+        if side == 0 || longest <= side || self.bgra.len() != expected {
+            return self;
+        }
+        let ratio = f64::from(side) / f64::from(longest);
+        let width = ((f64::from(self.width) * ratio).round() as u32).max(1);
+        let height = ((f64::from(self.height) * ratio).round() as u32).max(1);
+        let across = area_weights(self.width, width);
+        let down = area_weights(self.height, height);
+        // Rows first (to `width` columns), then columns.
+        let mut rows = vec![0f32; width as usize * self.height as usize * 4];
+        for y in 0..self.height as usize {
+            let source = &self.bgra[y * self.width as usize * 4..][..self.width as usize * 4];
+            let target = &mut rows[y * width as usize * 4..][..width as usize * 4];
+            for (taps, pixel) in across.iter().zip(target.as_chunks_mut::<4>().0) {
+                for &(x, weight) in taps {
+                    let from = &source[x as usize * 4..][..4];
+                    for (sum, &value) in pixel.iter_mut().zip(from) {
+                        *sum += f32::from(value) * weight;
+                    }
+                }
+            }
+        }
+        let mut bgra = vec![0u8; width as usize * height as usize * 4];
+        for (taps, target) in down.iter().zip(bgra.chunks_exact_mut(width as usize * 4)) {
+            for (x, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let mut sums = [0f32; 4];
+                for &(y, weight) in taps {
+                    let from = &rows[(y as usize * width as usize + x) * 4..][..4];
+                    for (sum, &value) in sums.iter_mut().zip(from) {
+                        *sum += value * weight;
+                    }
+                }
+                for (out, sum) in pixel.iter_mut().zip(sums) {
+                    *out = sum.round().clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+        Self {
+            width,
+            height,
+            bgra,
+        }
+    }
+}
+
+/// For each of `to` cells, the `from` cells it covers and by how much (the
+/// weights of one cell add up to 1).
+fn area_weights(from: u32, to: u32) -> Vec<Vec<(u32, f32)>> {
+    let step = f64::from(from) / f64::from(to);
+    (0..to)
+        .map(|cell| {
+            let start = f64::from(cell) * step;
+            let end = start + step;
+            let first = start.floor() as u32;
+            let last = (end.ceil() as u32).min(from);
+            (first..last)
+                .filter_map(|source| {
+                    let left = start.max(f64::from(source));
+                    let right = end.min(f64::from(source) + 1.0);
+                    (right > left).then(|| (source, ((right - left) / step) as f32))
+                })
+                .collect()
+        })
+        .collect()
+}
+
 struct OwnedBitmap(HBITMAP);
 
 impl Drop for OwnedBitmap {
@@ -336,6 +410,37 @@ fn read_bits(bitmap: &OwnedBitmap) -> Option<(u32, u32, Vec<u8>)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shrinking_averages_the_covered_area() {
+        // 4×4: left half opaque white, right half transparent.
+        let mut bgra = Vec::new();
+        for _ in 0..4 {
+            bgra.extend_from_slice(&[255; 8]);
+            bgra.extend_from_slice(&[0; 8]);
+        }
+        let image = IconImage {
+            width: 4,
+            height: 4,
+            bgra,
+        };
+        let half = image.clone().shrunk_to(2);
+        assert_eq!((half.width, half.height), (2, 2));
+        assert_eq!(half.bgra, [255, 255, 255, 255, 0, 0, 0, 0].repeat(2));
+        let one = image.clone().shrunk_to(1);
+        assert_eq!(one.bgra, [128, 128, 128, 128]);
+        // Never enlarged.
+        assert_eq!(image.clone().shrunk_to(8), image);
+        // 3 → 2 splits the middle pixel between both halves.
+        let odd = IconImage {
+            width: 3,
+            height: 1,
+            bgra: [[0, 0, 0, 0], [90, 90, 90, 90], [180, 180, 180, 180]].concat(),
+        };
+        let shrunk = odd.shrunk_to(2);
+        assert_eq!((shrunk.width, shrunk.height), (2, 1));
+        assert_eq!(shrunk.bgra, [30, 30, 30, 30, 150, 150, 150, 150]);
+    }
 
     #[test]
     fn the_unplated_logo_closest_to_the_size_is_chosen() {

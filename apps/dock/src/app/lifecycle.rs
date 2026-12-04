@@ -127,6 +127,7 @@ pub(super) fn message_loop() {
                     if msg.message == WM_QUIT {
                         return;
                     }
+                    crate::start_menu::translate(&msg);
                     DispatchMessageW(&msg);
                 }
                 with_app_then("animación", App::tick);
@@ -140,6 +141,7 @@ pub(super) fn message_loop() {
                     }
                     return;
                 }
+                crate::start_menu::translate(&msg);
                 DispatchMessageW(&msg);
             }
         }
@@ -292,6 +294,7 @@ pub fn run() -> Result<()> {
             preview_candidate: None,
             preview: None,
             group_view: None,
+            start: super::start::State::default(),
             group_was_open: None,
             ghost: None,
             menu_open: false,
@@ -337,6 +340,9 @@ pub fn run() -> Result<()> {
         // Hide the Windows taskbar as soon as the dock exists, in the
         // background: it is a synchronous Explorer call (50-500 ms, longer
         // while Explorer itself starts at sign-in).
+        app.sync_start_menu();
+        super::memory::start(&app);
+        super::probe::start();
         app.request_taskbar(false)
             .context("inicio: ocultar la barra de Windows")?;
         // The menu bar waits until the dock's first frame is on screen. It

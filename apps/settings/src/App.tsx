@@ -10,6 +10,7 @@ import {
   type DockAutoHideSpeed,
   type DockHidingMode,
   type GenieSpeed,
+  type StartMenuStyle,
   type MascotCharacter,
   type IslandStyle,
   type Language,
@@ -627,6 +628,20 @@ export function App() {
                   <FeatureTile key="downloads" label={t.showDownloads} preview={<DockItemPreview item="downloads" />} checked={config.showDownloads ?? true} onChange={(showDownloads) => update({ showDownloads })} />
                   <FeatureTile key="trash" label={t.showTrash} preview={<DockItemPreview item="trash" />} checked={config.showTrash ?? true} onChange={(showTrash) => update({ showTrash })} />
                 </FeatureTiles>
+              </Card>
+              <Card>
+                <Row icon={<SettingIcon name="start" />} label={t.startMenu} hint={t.startMenuHint} stacked>
+                  <Segmented<StartMenuStyle>
+                    label={t.startMenu}
+                    value={config.startMenu ?? "windows"}
+                    options={[
+                      { value: "windows", label: t.startMenuWindows },
+                      { value: "launchpad", label: t.startMenuLaunchpad },
+                      { value: "panel", label: t.startMenuPanel },
+                    ]}
+                    onChange={(startMenu) => update({ startMenu })}
+                  />
+                </Row>
               </Card>
               <Card>
                 <Row icon={<SettingIcon name="folder" />} label={t.shortcutsFolder} hint={config.shortcutsFolder ?? t.shortcutsFolderHint}>

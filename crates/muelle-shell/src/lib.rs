@@ -1,4 +1,5 @@
 pub mod accessories;
+pub mod apps_list;
 pub mod app_badges;
 pub mod appbar;
 pub mod autostart;

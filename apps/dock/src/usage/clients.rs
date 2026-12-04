@@ -4,14 +4,19 @@ use std::{
     fs,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering},
+    },
+    time::{Duration, Instant},
 };
 use windows::Win32::{
-    Foundation::{CloseHandle, HWND, LPARAM},
+    Foundation::{CloseHandle, HWND, LPARAM, WPARAM},
     System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
         TH32CS_SNAPPROCESS,
     },
+    UI::WindowsAndMessaging::PostMessageW,
 };
 
 use super::{ActiveProviders, Provider};
@@ -22,6 +27,11 @@ pub fn active_providers() -> ActiveProviders {
     active_clients().providers
 }
 
+/// A scan now, past the reading kept (for the test channel's profile).
+pub fn scan_active_providers() -> ActiveProviders {
+    scan_active_clients().providers
+}
+
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct ActiveClients {
     pub(super) providers: ActiveProviders,
@@ -29,7 +39,113 @@ pub(super) struct ActiveClients {
     pub(super) claude_desktop: bool,
 }
 
+/// How long a reading of the running processes stands. Each refresh of the
+/// menu bar asks (on every switch of the window in front) and so does the
+/// usage monitor right after it, on the UI thread; a scan of every process
+/// takes over 10 ms.
+const FRESH_FOR: Duration = Duration::from_secs(2);
+
+/// The last reading, and when it was taken.
+static LAST: Mutex<Option<(Instant, ActiveClients)>> = Mutex::new(None);
+/// A scan runs in the background.
+static SCANNING: AtomicBool = AtomicBool::new(false);
+/// The window told (with its message) when a background scan finds the
+/// clients changed: the menu bar, which then refreshes.
+static NOTIFY: AtomicIsize = AtomicIsize::new(0);
+static NOTIFY_MESSAGE: AtomicU32 = AtomicU32::new(0);
+
+/// Where to say that the running clients changed (`hwnd` 0: nowhere).
+pub(super) fn notify_changes_to(hwnd: isize, message: u32) {
+    NOTIFY_MESSAGE.store(message, Ordering::Relaxed);
+    NOTIFY.store(hwnd, Ordering::Release);
+}
+
+/// The running AI clients, without waiting: the last reading, renewed in
+/// the background once it is older than [`FRESH_FOR`] (a change is then
+/// told to the window of [`notify_changes_to`]). Only the very first
+/// question scans on the spot.
 pub(super) fn active_clients() -> ActiveClients {
+    let last = *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    match last {
+        Some((at, clients)) if at.elapsed() < FRESH_FOR => clients,
+        Some((_, clients)) => {
+            rescan_in_background();
+            clients
+        }
+        None => {
+            let clients = scan_active_clients();
+            *LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                Some((Instant::now(), clients));
+            clients
+        }
+    }
+}
+
+fn rescan_in_background() {
+    if SCANNING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let spawned = std::thread::Builder::new()
+        .name("muelle-clientes-ia".into())
+        .spawn(|| {
+            let clients = scan_active_clients();
+            let previous = LAST
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .replace((Instant::now(), clients))
+                .map(|(_, previous)| previous);
+            SCANNING.store(false, Ordering::Release);
+            let hwnd = NOTIFY.load(Ordering::Acquire);
+            if previous != Some(clients) && hwnd != 0 {
+                // SAFETY: The message carries nothing; a window that is gone
+                // makes the post fail harmlessly.
+                unsafe {
+                    let _ = PostMessageW(
+                        Some(HWND(hwnd as *mut _)),
+                        NOTIFY_MESSAGE.load(Ordering::Relaxed),
+                        WPARAM(0),
+                        LPARAM(0),
+                    );
+                }
+            }
+        });
+    if spawned.is_err() {
+        SCANNING.store(false, Ordering::Release);
+    }
+}
+
+/// Which client an executable is (`claude.exe`, `codex.exe`…), compared
+/// without allocating: a scan looks at every process on the system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Client {
+    Claude,
+    Codex,
+    OpenCode,
+    Zai,
+    Gemini,
+    Antigravity,
+}
+
+fn client_of(name: &[u16]) -> Option<Client> {
+    const NAMES: [(&str, Client); 7] = [
+        ("claude.exe", Client::Claude),
+        ("codex.exe", Client::Codex),
+        ("opencode.exe", Client::OpenCode),
+        ("zai.exe", Client::Zai),
+        ("gemini.exe", Client::Gemini),
+        ("antigravity.exe", Client::Antigravity),
+        ("agy.exe", Client::Antigravity),
+    ];
+    NAMES.iter().find_map(|(known, client)| {
+        (known.len() == name.len()
+            && known.bytes().zip(name).all(|(known, &unit)| {
+                u8::try_from(unit).is_ok_and(|unit| unit.to_ascii_lowercase() == known)
+            }))
+        .then_some(*client)
+    })
+}
+
+fn scan_active_clients() -> ActiveClients {
     // SAFETY: The snapshot handle is closed before this function returns.
     let Ok(snapshot) = (unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) }) else {
         return ActiveClients::default();
@@ -50,9 +166,8 @@ pub(super) fn active_clients() -> ActiveClients {
                 .iter()
                 .position(|&unit| unit == 0)
                 .unwrap_or(entry.szExeFile.len());
-            let name = String::from_utf16_lossy(&entry.szExeFile[..name_len]);
-            match name.to_ascii_lowercase().as_str() {
-                "claude.exe" => {
+            match client_of(&entry.szExeFile[..name_len]) {
+                Some(Client::Claude) => {
                     if !claude_desktop
                         && let Some(desktop) =
                             claude_process_in_use(entry.th32ProcessID, &mut claude_windows)
@@ -61,18 +176,18 @@ pub(super) fn active_clients() -> ActiveClients {
                         claude_desktop = desktop;
                     }
                 }
-                "codex.exe" => active.0[Provider::Codex as usize] = true,
-                "opencode.exe" => {
+                Some(Client::Codex) => active.0[Provider::Codex as usize] = true,
+                Some(Client::OpenCode) => {
                     active.0[Provider::OpenCode as usize] = true;
                     active.0[Provider::Zai as usize] = true;
                 }
-                "zai.exe" => active.0[Provider::Zai as usize] = true,
-                "gemini.exe" => active.0[Provider::Gemini as usize] = true,
-                "antigravity.exe" | "agy.exe" => {
+                Some(Client::Zai) => active.0[Provider::Zai as usize] = true,
+                Some(Client::Gemini) => active.0[Provider::Gemini as usize] = true,
+                Some(Client::Antigravity) => {
                     active.0[Provider::Gemini as usize] = true;
                     antigravity = true;
                 }
-                _ => {}
+                None => {}
             }
             // SAFETY: The snapshot and entry remain valid for this iteration.
             if unsafe { Process32NextW(snapshot, &mut entry) }.is_err() {
@@ -197,4 +312,24 @@ pub(super) fn console_image(path: &Path) -> Option<bool> {
         return None;
     }
     Some(u16::from_le_bytes([pe[92], pe[93]]) == 3)
+}
+
+#[cfg(test)]
+mod client_name_tests {
+    use super::{Client, client_of};
+
+    fn utf16(text: &str) -> Vec<u16> {
+        text.encode_utf16().collect()
+    }
+
+    #[test]
+    fn clients_are_known_by_name_whatever_the_case() {
+        assert_eq!(client_of(&utf16("claude.exe")), Some(Client::Claude));
+        assert_eq!(client_of(&utf16("Claude.EXE")), Some(Client::Claude));
+        assert_eq!(client_of(&utf16("AGY.exe")), Some(Client::Antigravity));
+        assert_eq!(client_of(&utf16("claude.exe.bak")), None);
+        assert_eq!(client_of(&utf16("claudé.exe")), None);
+        assert_eq!(client_of(&utf16("explorer.exe")), None);
+        assert_eq!(client_of(&[]), None);
+    }
 }

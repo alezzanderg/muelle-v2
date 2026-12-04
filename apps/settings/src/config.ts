@@ -24,6 +24,8 @@ export type MascotCharacter =
 export type DockPosition = "left" | "bottom" | "right";
 export type DockDensity = "compact" | "normal" | "spacious";
 export type DockAutoHideSpeed = "smooth" | "normal" | "fast";
+/** What the Windows key and the dock's Start button open. */
+export type StartMenuStyle = "windows" | "launchpad" | "panel";
 /** View of the existing two settings; saved atomically as a mutually exclusive pair. */
 export type DockHidingMode = "visible" | "automatic" | "intelligent";
 /** `auto` follows Windows' light or dark mode. */
@@ -62,6 +64,7 @@ export interface Config {
   dockDensity: DockDensity;
   dockAutoHideSpeed: DockAutoHideSpeed;
   showStart: boolean;
+  startMenu?: StartMenuStyle;
   showTrash: boolean;
   showDownloads: boolean;
   pinExplorer: boolean;

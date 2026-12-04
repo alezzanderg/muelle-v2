@@ -129,6 +129,7 @@ impl Fixture {
             preview_candidate: None,
             preview: None,
             group_view: None,
+            start: super::super::start::State::default(),
             group_was_open: None,
             ghost: None,
             menu_open: false,

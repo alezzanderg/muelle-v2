@@ -71,6 +71,10 @@ pub struct Config {
     pub dock_density: DockDensity,
     pub dock_auto_hide_speed: DockAutoHideSpeed,
     pub show_start: bool,
+    /// What the Windows key and the dock's Start button open: Windows' own
+    /// Start menu, or Muelle's, as a full-screen Launchpad or a compact
+    /// panel. Ctrl+Esc always opens Windows' menu.
+    pub start_menu: StartMenuStyle,
     pub show_trash: bool,
     pub show_downloads: bool,
     /// Keep Explorer pinned; otherwise it appears only while its windows are open.
@@ -229,6 +233,19 @@ pub enum GenieSpeed {
     #[default]
     #[serde(other)]
     Fast,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartMenuStyle {
+    /// Every app on a full-screen, blurred page, as macOS Launchpad.
+    Launchpad,
+    /// A glass panel over the dock with a search field and the app list.
+    Panel,
+    /// Windows' own Start menu. Also what an unknown value reads as.
+    #[default]
+    #[serde(other)]
+    Windows,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -557,6 +574,7 @@ impl Default for Config {
             dock_density: DockDensity::Normal,
             dock_auto_hide_speed: DockAutoHideSpeed::Fast,
             show_start: true,
+            start_menu: StartMenuStyle::Windows,
             show_trash: true,
             show_downloads: true,
             pin_explorer: true,

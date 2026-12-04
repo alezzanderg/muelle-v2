@@ -23,6 +23,7 @@ mod keyboard;
 mod lifecycle;
 mod paint;
 mod panels;
+mod probe;
 mod render;
 mod visibility;
 mod window;

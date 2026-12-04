@@ -21,6 +21,7 @@ impl App {
         edge: DockEdge,
     ) {
         let light = look.light;
+        self.icons.set_side(kept_icon_side(wanted, scale));
         if self.assets_for != Some((scale, look, wanted, edge)) {
             self.assets.clear();
             self.remove_label = None;
@@ -168,10 +169,14 @@ impl App {
         let entries = &self.entries;
         self.assets
             .retain(|id, _| entries.iter().any(|entry| entry.id.as_ref() == Some(id)));
-        let windows = &self.windows;
+        self.retain_dock_icons();
+    }
+
+    /// Frees the loaded icons the dock no longer shows. The apps in groups
+    /// keep theirs: their group's tile and its unfolded view draw them.
+    pub(super) fn retain_dock_icons(&mut self) {
+        let (entries, windows) = (&self.entries, &self.windows);
         let explorer = explorer_id();
-        // The apps in groups keep their icons: their group's tile and its
-        // unfolded view draw them.
         self.icons.retain(|id| {
             id == explorer
                 || entries.iter().any(|entry| {
@@ -183,6 +188,7 @@ impl App {
 
     pub(super) fn assets_ready(&mut self) -> Result<()> {
         let loaded = self.icons.collect();
+        let loaded = self.start_icons_loaded(loaded)?;
         if loaded.is_empty() {
             return Ok(());
         }
@@ -203,5 +209,27 @@ impl App {
         self.stage = None;
         self.refresh()?;
         self.update_menu_bar_app()
+    }
+}
+
+/// The pixel side icons are kept at in memory: the largest anything draws
+/// them (the magnified dock, the Start menu's grid), rounded up to 32 so
+/// small changes reload nothing. A 256-pixel icon takes 256 KB; at 128,
+/// a quarter of that.
+fn kept_icon_side(wanted: u32, scale: f32) -> u32 {
+    let menu = (super::start::ICON_LOGICAL * scale).ceil() as u32;
+    wanted.max(menu).div_ceil(32).saturating_mul(32).clamp(32, 256)
+}
+
+#[cfg(test)]
+mod side_tests {
+    use super::kept_icon_side;
+
+    #[test]
+    fn icons_are_kept_at_the_largest_size_drawn() {
+        // 77 px magnified at 125 %: 97 px; the menu's 80 px: 100 px.
+        assert_eq!(kept_icon_side(97, 1.25), 128);
+        assert_eq!(kept_icon_side(40, 1.0), 96);
+        assert_eq!(kept_icon_side(320, 2.0), 256);
     }
 }

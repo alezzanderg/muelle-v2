@@ -156,6 +156,7 @@ impl App {
     pub(super) fn reload_config(&mut self) -> Result<()> {
         self.close_preview();
         self.close_group_view();
+        self.close_start_menu();
         let Ok(Some(saved)) = muelle_config::load(&muelle_config::default_path()) else {
             return Ok(());
         };
@@ -174,6 +175,10 @@ impl App {
         };
         if config == self.config {
             return Ok(());
+        }
+        if config.start_menu != self.config.start_menu {
+            self.config.start_menu = config.start_menu;
+            self.sync_start_menu();
         }
         if config.weather_temperature_unit != self.config.weather_temperature_unit {
             let mut presentation = self.config.clone();

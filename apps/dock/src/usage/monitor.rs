@@ -50,6 +50,7 @@ pub struct Monitor {
 
 impl Monitor {
     pub fn new(hwnd: isize, changed_message: u32) -> Self {
+        super::clients::notify_changes_to(hwnd, changed_message);
         Self {
             current: Arc::new(Mutex::new(Snapshot::default())),
             running: Arc::new(AtomicBool::new(false)),

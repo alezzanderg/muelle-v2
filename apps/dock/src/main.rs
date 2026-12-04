@@ -15,6 +15,7 @@ mod accessories;
 mod app;
 mod appearance;
 mod assets;
+mod bench;
 mod bluetooth;
 mod drop;
 mod edge_watch;
@@ -23,6 +24,7 @@ mod folder_menu;
 mod gfx;
 mod group_view;
 mod guard;
+mod heap;
 mod mascot;
 mod media;
 mod menu;
@@ -33,6 +35,8 @@ mod overlays;
 mod recovery;
 mod scene;
 mod shell_work;
+mod start_key;
+mod start_menu;
 mod strings;
 mod thumbnails;
 mod tray;
@@ -40,6 +44,9 @@ mod usage;
 mod weather;
 
 use std::env;
+
+#[global_allocator]
+static HEAP: heap::Counting = heap::Counting;
 
 use anyhow::{Context, Result, bail};
 use muelle_shell::{autostart, taskbar};

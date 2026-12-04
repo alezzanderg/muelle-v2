@@ -24,10 +24,14 @@ mod feedback;
 mod groups;
 mod input;
 mod lifecycle;
+mod memory;
 mod menus;
 mod preferences;
+mod probe;
 mod previews;
 mod rendering;
+mod start;
+pub(crate) use start::{open_start, start_menu_event};
 mod visibility;
 mod weather;
 pub(crate) use weather::popup_signal as weather_popup_signal;
@@ -792,6 +796,8 @@ pub(crate) struct App {
     preview: Option<MultiWindowView>,
     /// A group's apps, unfolded above it after a click.
     group_view: Option<GroupView>,
+    /// Muelle's own Start menu, when Settings chose it.
+    start: start::State,
     /// The group whose view a press on the dock closed: releasing on that
     /// group then leaves it closed rather than opening it again.
     group_was_open: Option<String>,

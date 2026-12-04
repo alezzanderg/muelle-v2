@@ -573,6 +573,22 @@ pub(super) unsafe extern "system" fn wndproc(
         WM_MOUSEMOVE => with_app("movimiento del ratón", App::on_mouse_move),
         WM_MOUSELEAVE => with_app("salida del ratón", App::on_tracked_mouse_leave),
         MENU_BAR_START => with_app("barra superior", App::start_menu_bar),
+        crate::start_key::START_KEY => super::open_start(),
+        super::start::START_APPS_READY => with_app("menú Inicio", App::start_apps_ready),
+        WM_TIMER if w.0 == super::start::CACHE_TIMER => {
+            // SAFETY: `hwnd` is this live window on its owning UI thread.
+            unsafe {
+                let _ = KillTimer(Some(hwnd), w.0);
+            }
+            with_app("menú Inicio", App::release_start_cache);
+        }
+        super::probe::PROBE => super::probe::on_probe(),
+        WM_TIMER if w.0 == super::memory::TIMER => {
+            with_app("métricas de memoria", |app| {
+                super::memory::record(app, "periodico");
+                Ok(())
+            });
+        }
         DOCK_MOVED => with_app("cambio de pantalla", |app| {
             app.set_moving(false);
             Ok(())

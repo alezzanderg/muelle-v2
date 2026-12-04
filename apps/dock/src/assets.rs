@@ -6,7 +6,7 @@ use std::{
     rc::Rc,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicIsize, Ordering},
+        atomic::{AtomicIsize, AtomicU32, Ordering},
         mpsc::{Receiver, SyncSender, sync_channel},
     },
     thread,
@@ -25,6 +25,8 @@ use windows::Win32::{
 
 const WORKERS: usize = 2;
 const QUEUE_CAPACITY: usize = 64;
+/// The size icons are read (and cached on disk) at. In memory they are kept
+/// smaller: at [`Visuals::set_side`], the largest size anything draws them.
 const ICON_SIZE: u32 = 256;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -48,6 +50,16 @@ pub struct Visuals {
     generations: HashMap<String, u64>,
     generation: u64,
     window: Arc<AtomicIsize>,
+    /// The pixel side workers shrink loaded icons to.
+    side: Arc<AtomicU32>,
+}
+
+/// What the loaded icons take in memory.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Footprint {
+    pub icons: usize,
+    pub bytes: usize,
+    pub side: u32,
 }
 
 impl Visuals {
@@ -70,7 +82,9 @@ impl Visuals {
         let incoming = Arc::new(Mutex::new(incoming));
         let load = Arc::new(load);
         let window = Arc::new(AtomicIsize::new(window.0 as isize));
+        let side = Arc::new(AtomicU32::new(ICON_SIZE));
         for index in 0..WORKERS {
+            let side = Arc::clone(&side);
             let incoming = Arc::clone(&incoming);
             let outgoing = outgoing.clone();
             let load = Arc::clone(&load);
@@ -92,7 +106,8 @@ impl Visuals {
                         let visual = com
                             .is_ok()
                             .then(|| load(&request.id, request.variant))
-                            .flatten();
+                            .flatten()
+                            .map(|visual| shrink(visual, side.load(Ordering::Relaxed)));
                         if outgoing.send(Loaded { request, visual }).is_err() {
                             break;
                         }
@@ -125,6 +140,7 @@ impl Visuals {
             generations: HashMap::new(),
             generation: 0,
             window,
+            side,
         })
     }
 
@@ -224,6 +240,36 @@ impl Visuals {
         // profile check must not rebuild the Dock or upload the same avatar.
     }
 
+    /// Keeps icons at most `side` pixels from now on. Icons already loaded at
+    /// another size are read again (from the disk cache); their old pixels
+    /// stay visible until then.
+    pub fn set_side(&mut self, side: u32) {
+        let side = side.clamp(16, ICON_SIZE);
+        if self.side.swap(side, Ordering::Relaxed) == side {
+            return;
+        }
+        let loaded: HashSet<String> = self.ready.keys().map(|request| request.id.clone()).collect();
+        for id in loaded {
+            self.invalidate(&id);
+        }
+    }
+
+    /// Icons in memory and their pixel bytes (avatars included).
+    pub fn footprint(&self) -> Footprint {
+        let visuals = self.ready.values().flatten();
+        let bytes = visuals
+            .map(|visual| {
+                visual.icon.bgra.len() + visual.unbadged.as_ref().map_or(0, |icon| icon.bgra.len())
+            })
+            .sum::<usize>()
+            + self.avatars.values().map(|icon| icon.bgra.len()).sum::<usize>();
+        Footprint {
+            icons: self.ready.values().flatten().count(),
+            bytes,
+            side: self.side.load(Ordering::Relaxed),
+        }
+    }
+
     pub fn avatar(&self, id: &str) -> Option<Rc<muelle_shell::icons::IconImage>> {
         self.avatars.get(id).cloned()
     }
@@ -234,6 +280,17 @@ impl Drop for Visuals {
         self.window.store(0, Ordering::Relaxed);
         // Do not join shell workers: an unresponsive extension must not hold
         // the UI during shutdown. Disconnecting the channels ends idle workers.
+    }
+}
+
+/// `visual` with every picture at most `side` pixels (on the worker, so the
+/// UI thread never holds the full-size pixels).
+fn shrink(visual: AppVisual, side: u32) -> AppVisual {
+    AppVisual {
+        name: visual.name,
+        icon: visual.icon.shrunk_to(side),
+        unbadged: visual.unbadged.map(|icon| icon.shrunk_to(side)),
+        avatar: visual.avatar.map(|icon| icon.shrunk_to(side)),
     }
 }
 
@@ -448,6 +505,52 @@ mod tests {
         assert!(visuals.pending.is_empty());
         visuals.retain(|_| false);
         assert!(visuals.ready.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn icons_are_kept_at_the_side_asked_for() -> Result<()> {
+        let mut visuals = Visuals::start(HWND::default(), 0, |_, _| {
+            Some(AppVisual {
+                name: String::new(),
+                icon: muelle_shell::icons::IconImage {
+                    width: 64,
+                    height: 64,
+                    bgra: vec![255; 64 * 64 * 4],
+                },
+                unbadged: None,
+                avatar: None,
+            })
+        })?;
+        let wait = |visuals: &mut Visuals, width: u32| {
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < deadline {
+                visuals.collect();
+                if visuals
+                    .peek("app", "")
+                    .is_some_and(|visual| visual.icon.width == width)
+                {
+                    return true;
+                }
+                visuals.get("app", "");
+                thread::sleep(Duration::from_millis(1));
+            }
+            false
+        };
+        visuals.set_side(32);
+        assert!(wait(&mut visuals, 32));
+        visuals.set_side(16);
+        // The old pixels stay until the smaller ones arrive.
+        assert!(visuals.peek("app", "").is_some());
+        assert!(wait(&mut visuals, 16));
+        assert_eq!(
+            visuals.footprint(),
+            Footprint {
+                icons: 1,
+                bytes: 16 * 16 * 4,
+                side: 16,
+            }
+        );
         Ok(())
     }
 

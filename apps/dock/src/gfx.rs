@@ -34,7 +34,7 @@ use windows::{
         Color,
         Composition::{
             CompositionDrawingSurface, CompositionGraphicsDevice, CompositionSurfaceBrush,
-            Compositor,
+            Compositor, ContainerVisual,
         },
     },
     Win32::{
@@ -1524,6 +1524,27 @@ impl Gfx {
             height,
         })
     }
+}
+
+/// How many visuals hang from `root`, itself included: a number that grows
+/// while nothing on screen changes is a leak of visuals.
+pub(crate) fn count_visuals(root: &ContainerVisual) -> usize {
+    let mut count = 1;
+    if let Ok(children) = root.Children()
+        && let Ok(iterator) = children.First()
+    {
+        while iterator.HasCurrent().unwrap_or(false) {
+            if let Ok(child) = iterator.Current() {
+                count += child
+                    .cast::<ContainerVisual>()
+                    .map_or(1, |container| count_visuals(&container));
+            }
+            if !iterator.MoveNext().unwrap_or(false) {
+                break;
+            }
+        }
+    }
+    count
 }
 
 fn draw_image(
